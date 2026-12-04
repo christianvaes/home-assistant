@@ -1,6 +1,6 @@
 alias: Accu dagplan en bijplan
 description: |-
-  Versie 20261123 · https://github.com/christianvaes/home-assistant
+  Versie 20261204 · https://github.com/christianvaes/home-assistant
 
   Vult de accu zo veel mogelijk met eigen zonnestroom en zet hem in op de duurste kwartieren.
 
@@ -13,6 +13,7 @@ description: |-
   - Vult de zon de accu vandaag toch, dan laadt hij alleen in de goedkoopste zonnige kwartieren; in de andere gaat de zon het net in, daar levert terugleveren meer op.
   - In zonnige kwartieren laadt hij samen hooguit zoveel uit het net als de zon naar verwachting niet vult.
   - Bij een negatieve prijs laadt hij altijd, zolang er ruimte is.
+  - Optioneel, voor de kaart battery-plan-card (github.com/christianvaes/battery-plan-card): maak een tekst-helper Accu verwachting met maximale lengte 255. Na de modus schrijft hij dan het verwachte plan per kwartier in die helper. Zonder de helper gebeurt er niets. Verander je een modusregel, pas dan ook de lus verwachting aan.
 
   MODUS, elk kwartier; de eerste regel die klopt telt. Kolommen: situatie | wat er gebeurt | modus
   1. laadkwartier van het plan, en het package laadt echt | de accu laadt uit het net en je huis koopt zelf in | Dynamisch NOM
@@ -32,6 +33,9 @@ trigger_variables:
   # ---- optioneel: apparaten waarbij de accu helemaal niet mag ontladen zolang ze aan staan, zoals een autolader ----
   uitgesloten_apparaten: []                    # vermogenssensoren van die apparaten, bijvoorbeeld ["sensor.autolader_vermogen"]; leeg is uit
   uitgesloten_apparaten_vanaf_vermogen: 0      # vanaf dit vermogen telt een apparaat als aan, in de eenheid van de sensor; 0 voor een autolader, hoger voor een apparaat dat in rust ook wat trekt
+
+  # ---- optioneel: de kaart battery-plan-card (github.com/christianvaes/battery-plan-card), staat uit tot je de helper aanmaakt ----
+  card_helper: input_text.accu_verwachting     # maak een tekst-helper Accu verwachting aan (Instellingen > Apparaten en diensten > Helpers > Helper aanmaken > Tekst) met maximale lengte 255; zonder die helper rekent en schrijft hij niets
 
 triggers:
   - alias: Elk uur het plan bijstellen
@@ -219,7 +223,7 @@ variables:
       {% set n.laad = n.laad + [st] %}
       {% set n.kwh = n.kwh + laadvermogen_per_kwartier %}
     {% endfor %}
-    {{ {'gedekt': d.gedekt | map(attribute=0) | list, 'laad': n.laad, 'zon': zon_in.kwh} }}
+    {{ {'gedekt': d.gedekt | map(attribute=0) | list, 'laad': n.laad, 'zon': zon_in.kwh, 'zonnig': z.zonnig} }}
 
 actions:
   - choose:
@@ -321,6 +325,114 @@ actions:
               entity_id: input_select.zendure_2400_ac_modus_selecteren
             data:
               option: "{{ gewenst }}"
+
+          - alias: Vul de helper voor de kaart
+            if:
+              - condition: template
+                value_template: "{{ state_attr(card_helper, 'max') is not none }}"   # de helper bestaat; een nieuwe staat nog op unknown
+            then:
+              - variables:
+                  verwachting: >-               # voor de kaart: per kwartier van nu tot het eind van de bekende prijzen de verwachte stand en laadstand, [[start, stand, laadstand], ...]. Het eerste kwartier is wat de accu nu doet, de rest volgt dezelfde regels met wat er dan naar verwachting geldt. Leeg als de kwartieren niet aansluiten. Staat na 'Zet de modus': lukt dit niet, dan is de modus al gezet
+                    {% set hk = huisverbruik / 4 %}
+                    {% set bruikbaar = accu_inhoud * (soc_maximum - soc_minimum) / 100 %}
+                    {% set prijs = dict(prijzen_vooruit) %}
+                    {% set vandaag = now().date().isoformat() %}
+                    {# wat het package goedkoop vindt, en de spread per dag #}
+                    {% set g = namespace(ja={}) %}
+                    {% for q in (state_attr('sensor.dynamisch_goedkoopste_periode','raw_today') or [])
+                              + (state_attr('sensor.dynamisch_goedkoopste_periode','raw_tomorrow') or []) if q.goedkoop == 'ja' %}
+                      {% set g.ja = dict(g.ja, **{(q.start | as_datetime | as_local).isoformat(): true}) %}
+                    {% endfor %}
+                    {% set min_spread = states('input_number.dynamisch_minimale_spread') | float(0) %}
+                    {% set spread = {vandaag: states('sensor.dynamisch_spread_indicatie_nom') | float(0),
+                                     (now() + timedelta(days=1)).date().isoformat(): states('sensor.dynamisch_spread_indicatie_nom_morgen') | float(0)} %}
+                    {# alleen bij kwartieren die precies op elkaar aansluiten; het laatste gedekte kwartier als positie #}
+                    {% set ns = namespace(ok=true, vorige=none, laatste_gedekt=-1) %}
+                    {% for st, p in prijzen_vooruit %}
+                      {% set t = as_timestamp(st) %}
+                      {% if ns.vorige is not none and t - ns.vorige != 900 %}{% set ns.ok = false %}{% endif %}
+                      {% set ns.vorige = t %}
+                      {% if st in dekking.gedekt %}{% set ns.laatste_gedekt = loop.index0 %}{% endif %}
+                    {% endfor %}
+                    {% set v = namespace(inhoud=[[accu_inhoud * (soc - soc_minimum) / 100, 0] | max, bruikbaar] | min,
+                                         recent_vol=is_state('input_boolean.dynamisch_recent_geladen', 'on'), zon_net=[], dagen=[], uit=[]) %}
+                    {% set v.laadstand = [[(soc_minimum + v.inhoud / accu_inhoud * 100) | round(0) | int, 0] | max, 100] | min %}
+                    {% for st, p in prijzen_vooruit if ns.ok %}
+                      {% set dag = st[:10] %}
+                      {# zon naar het net, per dag dezelfde regel als zon_later: vandaag met de ruimte van nu, morgen met de verwachte ruimte bij het eerste zonnige kwartier #}
+                      {% if st in dekking.zon and dag not in v.dagen %}
+                        {% set ruimte = (ruimte_in_accu if dag == vandaag else bruikbaar - v.inhoud) / rendement ** 0.5 %}
+                        {% set k = namespace(zon=[], nog=ruimte, gekozen=[]) %}
+                        {% for s2, kwh in dekking.zon.items() if s2[:10] == dag %}
+                          {% set k.zon = k.zon + [[prijs[s2], s2, kwh]] %}
+                        {% endfor %}
+                        {% for _, s2, kwh in k.zon | sort(attribute='0,1') if k.nog > 0 %}
+                          {% set k.gekozen = k.gekozen + [s2] %}
+                          {% set k.nog = k.nog - [kwh, laadvermogen_per_kwartier / rendement] | min %}
+                        {% endfor %}
+                        {% if k.zon | map(attribute=2) | sum >= ruimte %}
+                          {% set v.zon_net = v.zon_net + (k.zon | map(attribute=1) | reject('in', k.gekozen) | list) %}
+                        {% endif %}
+                        {% set v.dagen = v.dagen + [dag] %}
+                      {% endif %}
+                      {# de stand: het eerste kwartier volgt de modus die net is gezet, de rest de regels met de verwachte laadstand #}
+                      {% set stand = '' %}
+                      {% if loop.first %}
+                        {% if gewenst == 'Dynamisch NOM' and is_state('sensor.dynamisch_goedkoopste_periode', 'Ja') and package_laadt %}
+                          {% set stand = 'laden' %}
+                        {% elif gewenst == 'Alleen slim opladen' and uitgesloten_apparaat_aan %}
+                          {% set stand = 'apparaat' %}
+                        {% elif gewenst == 'Alleen slim ontladen' %}
+                          {% set stand = 'zon_net' %}
+                        {% endif %}
+                      {% elif g.ja.get(st, false) and spread.get(dag, 0) >= min_spread
+                              and v.laadstand < soc_maximum and (v.laadstand <= soc_maximum - 10 or not v.recent_vol) %}
+                        {% set stand = 'laden' %}
+                      {% elif st in v.zon_net %}
+                        {% set stand = 'zon_net' %}
+                      {% endif %}
+                      {% if stand == '' %}
+                        {% if st in dekking.zonnig %}
+                          {% set stand = 'zon' if dekking.zon.get(st, 0) > 0 else 'spaart' %}
+                        {% elif st not in dekking.gedekt and loop.index0 < ns.laatste_gedekt %}
+                          {% set stand = 'spaart' %}
+                        {% else %}
+                          {% set stand = 'leeg' if v.inhoud <= 0.000001 else 'levert' %}
+                        {% endif %}
+                      {% endif %}
+                      {# de inhoud aan het eind van het kwartier #}
+                      {% if stand == 'laden' %}
+                        {% set v.inhoud = [v.inhoud + laadvermogen_per_kwartier, bruikbaar] | min %}
+                      {% elif stand == 'zon' %}
+                        {% set v.inhoud = [v.inhoud + dekking.zon.get(st, 0), bruikbaar] | min %}
+                      {% elif stand == 'levert' %}
+                        {% set v.inhoud = [v.inhoud - hk, 0] | max %}
+                      {% endif %}
+                      {% set v.laadstand = [[(soc_minimum + v.inhoud / accu_inhoud * 100) | round(0) | int, 0] | max, 100] | min %}
+                      {% if v.laadstand >= soc_maximum %}{% set v.recent_vol = true %}
+                      {% elif v.laadstand <= soc_maximum - 10 %}{% set v.recent_vol = false %}{% endif %}
+                      {% set v.uit = v.uit + [[st, stand, v.laadstand]] %}
+                    {% endfor %}
+                    {{ v.uit if ns.ok else [] }}
+                  card_tekst: >-                # de verwachting voor de helper: 1|<start>|<prijssensor>|<een teken per kwartier>. Teken = U+4E00 + stand * 101 + laadstand, standen in de volgorde laden, levert, spaart, zon, zon_net, apparaat, leeg (dezelfde volgorde als in de kaart). Leeg zonder verwachting
+                    {% set nummer = {'laden': 0, 'levert': 1, 'spaart': 2, 'zon': 3, 'zon_net': 4, 'apparaat': 5, 'leeg': 6} %}
+                    {% set ns = namespace(tekens=[]) %}
+                    {% for st, stand, laadstand in verwachting %}
+                      {% set ns.tekens = ns.tekens + ['%c' | format(19968 + nummer[stand] * 101 + laadstand)] %}
+                    {% endfor %}
+                    {{ '1|' ~ verwachting[0][0] ~ '|sensor.dynamisch_nordpool|' ~ ns.tekens | join if verwachting else '' }}
+              - if:
+                  - condition: template
+                    value_template: >-
+                      {{ card_tekst != '' and state_attr(card_helper, 'max') | int(0) >= card_tekst | length }}
+                then:
+                  - action: input_text.set_value
+                    continue_on_error: true
+                    target:
+                      entity_id: "{{ card_helper }}"
+                    data:
+                      value: "{{ card_tekst }}"
+            note: Voor de kaart battery-plan-card. Zonder de helper rekent hij dit niet uit en gebeurt er niets.
 
 mode: single
 trace:
