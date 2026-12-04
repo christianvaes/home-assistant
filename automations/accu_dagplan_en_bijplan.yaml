@@ -354,8 +354,10 @@ actions:
                       {% set ns.vorige = t %}
                       {% if st in dekking.gedekt %}{% set ns.laatste_gedekt = loop.index0 %}{% endif %}
                     {% endfor %}
-                    {% set v = namespace(inhoud=[[accu_inhoud * (soc - soc_minimum) / 100, 0] | max, bruikbaar] | min,
-                                         recent_vol=is_state('input_boolean.dynamisch_recent_geladen', 'on'), zon_net=[], dagen=[], uit=[]) %}
+                    {# de inhoud boven het minimum; onder het minimum negatief, zodat de laadstand de echte blijft #}
+                    {% set v = namespace(inhoud=[accu_inhoud * (soc - soc_minimum) / 100, bruikbaar] | min,
+                                         recent_vol=is_state('input_boolean.dynamisch_recent_geladen', 'on'), zon_net=[], dagen=[], uit=[],
+                                         rest=[], rest_venster=[]) %}
                     {% set v.laadstand = [[(soc_minimum + v.inhoud / accu_inhoud * 100) | round(0) | int, 0] | max, 100] | min %}
                     {% for st, p in prijzen_vooruit if ns.ok %}
                       {% set dag = st[:10] %}
@@ -374,6 +376,17 @@ actions:
                           {% set v.zon_net = v.zon_net + (k.zon | map(attribute=1) | reject('in', k.gekozen) | list) %}
                         {% endif %}
                         {% set v.dagen = v.dagen + [dag] %}
+                      {% endif %}
+                      {# na het laatste gedekte kwartier: wat er dan nog in zit, gaat naar de duurste kwartieren tot de accu weer laadt, zoals de dekking het op dat moment verdeelt #}
+                      {% if loop.index0 == ns.laatste_gedekt + 1 and not loop.first %}
+                        {% set r = namespace(venster=[], stop=false) %}
+                        {% for st2, p2 in prijzen_vooruit[loop.index0:] %}
+                          {% if st2 in dekking.zonnig or (g.ja.get(st2, false) and spread.get(st2[:10], 0) >= min_spread) %}{% set r.stop = true %}{% endif %}
+                          {% if not r.stop %}{% set r.venster = r.venster + [[p2, st2]] %}{% endif %}
+                        {% endfor %}
+                        {% set stappen = [(v.inhoud / hk + 0.000001) | round | int, 0] | max %}
+                        {% set v.rest_venster = r.venster | map(attribute=1) | list %}
+                        {% set v.rest = (r.venster | selectattr('0', 'gt', 0) | sort(attribute='0', reverse=true) | map(attribute=1) | list)[:stappen] %}
                       {% endif %}
                       {# de stand: het eerste kwartier volgt de modus die net is gezet, de rest de regels met de verwachte laadstand #}
                       {% set stand = '' %}
@@ -396,6 +409,8 @@ actions:
                           {% set stand = 'zon' if dekking.zon.get(st, 0) > 0 else 'spaart' %}
                         {% elif st not in dekking.gedekt and loop.index0 < ns.laatste_gedekt %}
                           {% set stand = 'spaart' %}
+                        {% elif st in v.rest_venster %}
+                          {% set stand = 'leeg' if v.inhoud <= 0.000001 else ('levert' if st in v.rest else 'spaart') %}
                         {% else %}
                           {% set stand = 'leeg' if v.inhoud <= 0.000001 else 'levert' %}
                         {% endif %}
@@ -414,13 +429,14 @@ actions:
                       {% set v.uit = v.uit + [[st, stand, v.laadstand]] %}
                     {% endfor %}
                     {{ v.uit if ns.ok else [] }}
-                  card_tekst: >-                # de verwachting voor de helper: 1|<start>|<prijssensor>|<een teken per kwartier>. Teken = U+4E00 + stand * 101 + laadstand, standen in de volgorde laden, levert, spaart, zon, zon_net, apparaat, leeg (dezelfde volgorde als in de kaart). Leeg zonder verwachting
+                  card_tekst: >-                # de verwachting voor de helper: 2|s=<start>|p=<prijssensor>|z=<zon_zekerheid>|m=<soc_maximum>|q=<een teken per kwartier>. Benoemde velden: een nieuw veld kan erbij zonder nieuwe versie, q blijft als laatste. Teken = U+4E00 + stand * 101 + laadstand, standen in de volgorde laden, levert, spaart, zon, zon_net, apparaat, leeg (dezelfde volgorde als in de kaart). Leeg zonder verwachting
                     {% set nummer = {'laden': 0, 'levert': 1, 'spaart': 2, 'zon': 3, 'zon_net': 4, 'apparaat': 5, 'leeg': 6} %}
                     {% set ns = namespace(tekens=[]) %}
                     {% for st, stand, laadstand in verwachting %}
                       {% set ns.tekens = ns.tekens + ['%c' | format(19968 + nummer[stand] * 101 + laadstand)] %}
                     {% endfor %}
-                    {{ '1|' ~ verwachting[0][0] ~ '|sensor.dynamisch_nordpool|' ~ ns.tekens | join if verwachting else '' }}
+                    {{ ('2|s=' ~ verwachting[0][0] ~ '|p=sensor.dynamisch_nordpool|z=' ~ zon_zekerheid ~ '|m=' ~ (soc_maximum | round | int)
+                        ~ '|q=' ~ ns.tekens | join) if verwachting else '' }}
               - if:
                   - condition: template
                     value_template: >-

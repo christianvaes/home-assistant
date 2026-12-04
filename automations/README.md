@@ -127,13 +127,13 @@ applies. Grid charging keeps working while an appliance runs, unless the package
 
 After setting the mode, the automation writes the expected state and charge per quarter into a
 text helper. The [battery plan card](https://github.com/christianvaes/battery-plan-card) draws it
-with the price and the sun. The first quarter is what the battery does now; the rest follows the
+with the price and the sun. The first quarter is what the battery does now. The rest follows the
 same rules with the expected charge, and changes every hour with the plan.
 
 - Create a text helper named **Accu verwachting** (`input_text.accu_verwachting`) with a maximum
   length of 255. Without it the automation skips this step and nothing else changes.
 - The helper changes every quarter, so it shows up in the logbook. You can leave it out with a
-  recorder exclude in YAML; that is optional.
+  recorder exclude in YAML. That is optional.
 - Only works with prices per quarter hour.
 - Whoever changes a mode rule also changes the `verwachting` loop.
 
