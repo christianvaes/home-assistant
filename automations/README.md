@@ -125,17 +125,20 @@ applies. Grid charging keeps working while an appliance runs, unless the package
 
 ### Battery plan card
 
-After setting the mode, the automation writes the expected state and charge per quarter into a
-text helper. The [battery plan card](https://github.com/christianvaes/battery-plan-card) draws it
-with the price and the sun. The first quarter is what the battery does now. The rest follows the
-same rules with the expected charge, and changes every hour with the plan.
+Want to see what your battery is going to do in the coming hours? Add the battery plan card to
+your dashboard.
 
-- Create a text helper named **Accu verwachting** (`input_text.accu_verwachting`) with a maximum
-  length of 255. Without it the automation skips this step and nothing else changes.
-- The helper changes every quarter, so it shows up in the logbook. You can leave it out with a
-  recorder exclude in YAML. That is optional.
-- Only works with prices per quarter hour.
-- Whoever changes a mode rule also changes the `verwachting` loop.
+<a href="https://github.com/christianvaes/battery-plan-card">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-dark.png">
+    <img src="https://raw.githubusercontent.com/christianvaes/battery-plan-card/main/images/card-light.png" alt="Battery plan card" width="792">
+  </picture>
+</a>
+
+This automation gives the card its data. For that it needs one text helper:
+**Settings → Devices & services → Helpers → Create helper → Text**, name it **Accu verwachting**
+and set the maximum length to **255**. Then install the card, see
+[battery plan card](https://github.com/christianvaes/battery-plan-card).
 
 ## Dependencies
 
