@@ -1,6 +1,6 @@
 alias: Warmtepomp koeling uit bij hoge stroomprijs
 description: |-
-  Versie 20260914 · https://github.com/christianvaes/home-assistant
+  Versie 20261206 · https://github.com/christianvaes/home-assistant
 
   Zet de warmtepomp uit zodra de stroomprijs boven 0,50 komt op een warme dag, en weer aan
   als de laatste vier kwartierprijzen onder 0,50 liggen. Zo staat hij altijd minstens een
@@ -42,16 +42,16 @@ actions:
 
           - alias: Alleen als de pomp nu aan staat
             condition: state
-            entity_id: select.ecoforest_ecoforest_warmtepomp
-            state: Ingeschakeld
+            entity_id: select.ecoforest_ecogeo_heat_pump
+            state: "on"
             note: Anders overschrijft hij elk kwartier een handmatige stand als Noodbedrijf of EPEX.
         sequence:
           - alias: Zet de warmtepomp uit
             action: select.select_option
             target:
-              entity_id: select.ecoforest_ecoforest_warmtepomp
+              entity_id: select.ecoforest_ecogeo_heat_pump
             data:
-              option: Uit
+              option: "off"
 
           - alias: Stuur een melding
             action: notify.mobile_app_samsung_galaxy_s26_christian
@@ -69,8 +69,8 @@ actions:
         conditions:
           - alias: Alleen als de pomp nu uit staat
             condition: state
-            entity_id: select.ecoforest_ecoforest_warmtepomp
-            state: Uit
+            entity_id: select.ecoforest_ecogeo_heat_pump
+            state: "off"
             note: Laat Noodbedrijf en EPEX met rust.
 
           - alias: De laatste vier kwartieren lagen onder 0,50
@@ -90,9 +90,9 @@ actions:
           - alias: Zet de warmtepomp weer aan
             action: select.select_option
             target:
-              entity_id: select.ecoforest_ecoforest_warmtepomp
+              entity_id: select.ecoforest_ecogeo_heat_pump
             data:
-              option: Ingeschakeld
+              option: "on"
 
           - alias: Stuur een melding
             action: notify.mobile_app_samsung_galaxy_s26_christian

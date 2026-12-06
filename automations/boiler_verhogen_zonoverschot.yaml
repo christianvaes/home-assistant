@@ -1,6 +1,6 @@
 alias: Boiler verhogen zonoverschot
 description: |-
-  Versie 20261115 · https://github.com/christianvaes/home-assistant
+  Versie 20261206 · https://github.com/christianvaes/home-assistant
 
   Energie management in het Eplucon-portaal zet de boiler op 45 graden in dure uren en op 58 in de goedkoopste uren. Deze automation verhoogt die 58 naar 65:
   - bij zonoverschot: er is meer zon over dan de boiler trekt;
@@ -17,7 +17,7 @@ triggers:
   - alias: Genoeg zonoverschot
     trigger: template
     value_template: |-
-      {% set op_58 = states('number.ecoforest_ecoforest_ww_ingestelde_temp_ww') | float(0) == 58 %}
+      {% set op_58 = state_attr('water_heater.ecoforest_ecogeo_hot_water', 'temperature') | float(0) == 58 %}
       {% set overschot = states('sensor.warmtepomp_groep_electric_consumption_w') | float(0)
                        - states('sensor.p1_meter_5c2faf108f1e_actueel_vermogen') | float(0)
                        - states('sensor.zendure_2400_ac_vermogen_export') | float(0) %}
@@ -30,7 +30,7 @@ triggers:
   - alias: Terugleverprijs negatief en genoeg zonoverschot
     trigger: template
     value_template: |-
-      {% set op_58 = states('number.ecoforest_ecoforest_ww_ingestelde_temp_ww') | float(0) == 58 %}
+      {% set op_58 = state_attr('water_heater.ecoforest_ecogeo_hot_water', 'temperature') | float(0) == 58 %}
       {% set overschot = states('sensor.warmtepomp_groep_electric_consumption_w') | float(0)
                        - states('sensor.p1_meter_5c2faf108f1e_actueel_vermogen') | float(0)
                        - states('sensor.zendure_2400_ac_vermogen_export') | float(0) %}
@@ -44,7 +44,7 @@ triggers:
   - alias: Inkoopprijs negatief
     trigger: template
     value_template: |-
-      {% set op_58 = states('number.ecoforest_ecoforest_ww_ingestelde_temp_ww') | float(0) == 58 %}
+      {% set op_58 = state_attr('water_heater.ecoforest_ecogeo_hot_water', 'temperature') | float(0) == 58 %}
       {{ op_58 and states(prijssensor) | float(0) < 0 }}
     id: negatieve inkoopprijs
     note: Geen wachttijd, de prijs staat per kwartier vast. Een onbekende prijs telt als 0, dus niet als negatief.
@@ -52,7 +52,7 @@ triggers:
   - alias: Boiler staat op onze 65, het zonoverschot is weg en de terugleverprijs is niet meer negatief
     trigger: template
     value_template: |-
-      {% set verhoogd = states('number.ecoforest_ecoforest_ww_ingestelde_temp_ww') | float(0) == 65 %}
+      {% set verhoogd = state_attr('water_heater.ecoforest_ecogeo_hot_water', 'temperature') | float(0) == 65 %}
       {% set overschot = states('sensor.warmtepomp_groep_electric_consumption_w') | float(0)
                        - states('sensor.p1_meter_5c2faf108f1e_actueel_vermogen') | float(0)
                        - states('sensor.zendure_2400_ac_vermogen_export') | float(0) %}
@@ -73,11 +73,11 @@ actions:
               - negatieve inkoopprijs
         sequence:
           - alias: Verhoog de boiler naar 65 graden
-            action: number.set_value
+            action: water_heater.set_temperature
             target:
-              entity_id: number.ecoforest_ecoforest_ww_ingestelde_temp_ww
+              entity_id: water_heater.ecoforest_ecogeo_hot_water
             data:
-              value: 65
+              temperature: 65
           - alias: Stuur een melding dat de boiler omhoog gaat, met de reden
             action: notify.mobile_app_samsung_galaxy_s26_christian
             data:
@@ -92,9 +92,9 @@ actions:
             id: terugzetten
         sequence:
           - alias: Zet de boiler terug op 58 graden
-            action: number.set_value
+            action: water_heater.set_temperature
             target:
-              entity_id: number.ecoforest_ecoforest_ww_ingestelde_temp_ww
+              entity_id: water_heater.ecoforest_ecogeo_hot_water
             data:
-              value: 58
+              temperature: 58
 mode: single
