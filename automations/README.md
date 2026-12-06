@@ -148,8 +148,8 @@ Not every automation needs everything.
 |---|---|
 | [`accu_dagplan_en_bijplan.yaml`](accu_dagplan_en_bijplan.yaml) | zenSDK package, Solcast, Nordpool, and optionally power sensors on appliances during which the battery must not discharge |
 | [`vaatwasser_starten_op_de_goedkoopste_prijs.yaml`](vaatwasser_starten_op_de_goedkoopste_prijs.yaml) | Home Connect, Nordpool, and the P1 meter |
-| [`boiler_verhogen_zonoverschot.yaml`](boiler_verhogen_zonoverschot.yaml) | Energie management in the Eplucon portal, Tech Controllers, Nordpool (a purchase and an export price sensor), the P1 meter, a power meter on the heat pump circuit and a notify service. The zenSDK package is optional |
-| [`warmtepomp_koeling_uit_bij_hoge_stroomprijs.yaml`](warmtepomp_koeling_uit_bij_hoge_stroomprijs.yaml) | Tech Controllers, Nordpool, and a sensor with today's forecast high, from any weather integration |
+| [`boiler_verhogen_zonoverschot.yaml`](boiler_verhogen_zonoverschot.yaml) | Energie management in the Eplucon portal, Ecoforest Modbus or Tech Controllers, Nordpool (a purchase and an export price sensor), the P1 meter, a power meter on the heat pump circuit and a notify service. The zenSDK package is optional |
+| [`warmtepomp_koeling_uit_bij_hoge_stroomprijs.yaml`](warmtepomp_koeling_uit_bij_hoge_stroomprijs.yaml) | Ecoforest Modbus or Tech Controllers, Nordpool, and a sensor with today's forecast high, from any weather integration |
 | [`batterij_probleem_notificatie.yaml`](batterij_probleem_notificatie.yaml) | zenSDK package, the P1 meter and a notify service. Optional: the Zendure integration, for throttling |
 | [`notificatie_batterij_sensoren_leeg.yaml`](notificatie_batterij_sensoren_leeg.yaml) | a label Batterij melding on the battery percentage sensors to watch, and a notify entity (mine is `notify.gezin`). The `notities` at the top are optional text after a device name; leave them empty with `notities: {}` |
 
@@ -160,7 +160,8 @@ Not every automation needs everything.
 | [Solcast](https://github.com/BJReplay/ha-solcast-solar) | the solar forecast for today and tomorrow, as totals and per half hour (the `detailedForecast` attribute) |
 | [Nordpool](https://github.com/custom-components/nordpool/) | the quarter-hour prices, tax and surcharges included. Take the HACS one, not the Nord Pool integration that ships with Home Assistant |
 | [Home Connect](https://www.home-assistant.io/integrations/home_connect) | the dishwasher door, program, remote start and the delayed start time |
-| [Tech Controllers](https://github.com/mariusz-ostoja-swierczynski/tech-controllers) | the heat pump: the hot water setpoint and the on/off switch |
+| [Ecoforest Modbus](https://github.com/christianvaes/homeassistant-ecoforest_modbus) | the heat pump, locally: the hot water setpoint and the on/off switch. The automations are written for this one |
+| [Tech Controllers](https://github.com/mariusz-ostoja-swierczynski/tech-controllers) | the cloud alternative to Ecoforest Modbus, through the Eplucon portal |
 
 ## Settings
 
