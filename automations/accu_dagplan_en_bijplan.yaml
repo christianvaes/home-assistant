@@ -1,6 +1,6 @@
 alias: Accu dagplan en bijplan
 description: |-
-  Versie 20261204 · https://github.com/christianvaes/home-assistant
+  Versie 20261207 · https://github.com/christianvaes/home-assistant
 
   Vult de accu zo veel mogelijk met eigen zonnestroom en zet hem in op de duurste kwartieren.
 
@@ -408,7 +408,8 @@ actions:
                         {% if st in dekking.zonnig %}
                           {% set stand = 'zon' if dekking.zon.get(st, 0) > 0 else 'spaart' %}
                         {% elif st not in dekking.gedekt and loop.index0 < ns.laatste_gedekt %}
-                          {% set stand = 'spaart' %}
+                          {# leeg als er niets te sparen valt: de accu ontlaadt hier niet, en het huis koopt toch al uit het net #}
+                          {% set stand = 'leeg' if v.inhoud <= 0.000001 else 'spaart' %}
                         {% elif st in v.rest_venster %}
                           {% set stand = 'leeg' if v.inhoud <= 0.000001 else ('levert' if st in v.rest else 'spaart') %}
                         {% else %}
