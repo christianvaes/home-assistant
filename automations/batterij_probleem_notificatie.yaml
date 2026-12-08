@@ -1,6 +1,6 @@
 alias: Batterij probleem notificatie
 description: |-
-  Versie 20261117 · https://github.com/christianvaes/home-assistant
+  Versie 20261208 · https://github.com/christianvaes/home-assistant
 
   Melding als het huis tien minuten inkoopt of teruglevert terwijl de batterij dat had moeten opvangen: het package stuurt niet aan, de batterij levert of laadt niet, of hij is offline. Afknijpen ter bescherming geeft geen melding.
 trigger_variables:
@@ -17,9 +17,9 @@ triggers:
       {% set leeg = is_state('sensor.zendure_2400_ac_soc_limiet_status', 'Ontlaadlimiet bereikt') %}
       {% set laadt = states('sensor.zendure_2400_ac_ingesteld_oplaadvermogen') | float(0) > 0 %}
       {% set knijpt_af = states('sensor.solarflow_2400_ac_plus_derate_flag') | int(0) != 0 %}
-      {# vol vermogen: het laagste van het apparaat en je instelling in het package, min 100 W meetmarge #}
+      {# vol vermogen: het laagste van het apparaat en je instelling in het package; vanaf 85 %, want na een tijd op vol vermogen zakt hij van 2400 naar zo'n 2200 W #}
       {% set max_ontladen = [states('sensor.zendure_2400_ac_omvormer_max_ontlaadvermogen') | float(2400), states('input_number.zendure_2400_ac_max_ontlaadvermogen') | float(2400)] | min %}
-      {% set vol_vermogen = states('sensor.zendure_2400_ac_vermogen_export') | float(0) >= max_ontladen - 100 %}
+      {% set vol_vermogen = states('sensor.zendure_2400_ac_vermogen_export') | float(0) >= max_ontladen * 0.85 %}
       {{ moet_leveren and koopt and not (leeg or laadt or knijpt_af or vol_vermogen) }}
     for:
       minutes: 10
