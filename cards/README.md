@@ -7,6 +7,8 @@ Dashboard cards to paste into your own dashboard. Each one is a separate YAML fi
 | file | what it shows |
 |---|---|
 | [`pakketten_popup.yaml`](pakketten_popup.yaml) | A pop-up with every parcel on its way, and your PostNL letters |
+| [`ecoforest_heating_cooling.yaml`](ecoforest_heating_cooling.yaml) | A chart for smart control in [Ecoforest Modbus](https://github.com/christianvaes/homeassistant-ecoforest_modbus) that shows when the heat pump will heat or cool, and when it did |
+| [`ecoforest_hot_water.yaml`](ecoforest_hot_water.yaml) | A chart for smart control in [Ecoforest Modbus](https://github.com/christianvaes/homeassistant-ecoforest_modbus) that shows when the heat pump will make hot water, and when it did |
 
 ## Parcels pop-up
 
@@ -83,3 +85,22 @@ it.
 - **Other colours.** The colours are listed under `kleuren`, once for each of
   the eight parcels. Change them in all eight, or add a carrier there with its
   own colour.
+
+## Ecoforest Modbus smart control
+
+![The charts for heating and cooling and for hot water, with a bar for every hour](images/ecoforest_charts.png)
+
+Two charts for [smart control](https://github.com/christianvaes/homeassistant-ecoforest_modbus#smart-control)
+in Ecoforest Modbus. They show when the heat pump will run today and tomorrow,
+when it won't, and what it did today, with the electricity price per hour. More
+about it in my
+[blog post](https://cvaes.nl/blog/smart-heat-pump-control-by-energy-price-and-weather-in-home-assistant).
+
+You need:
+
+- [Ecoforest Modbus](https://github.com/christianvaes/homeassistant-ecoforest_modbus) 0.9.0 or newer, with smart control set up
+- the custom [Nord Pool](https://github.com/custom-components/nordpool) integration
+- the [ApexCharts card](https://github.com/RomRider/apexcharts-card)
+
+Paste the YAML in a **Manual** card and replace
+`sensor.nordpool_kwh_nl_eur_4_10_0` everywhere with your own Nord Pool sensor.

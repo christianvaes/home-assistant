@@ -1,0 +1,186 @@
+# Version 20261230 · https://github.com/christianvaes/home-assistant
+#
+# A chart for smart control in Ecoforest Modbus that shows when the heat pump will heat or cool, and when it did.
+# What you need and how to add it: see README.md in this folder.
+#
+# Replace sensor.nordpool_kwh_nl_eur_4_10_0 everywhere with your own sensor.
+type: custom:apexcharts-card
+header:
+  show: true
+  title: Heating and cooling
+  show_states: false
+graph_span: 48h
+span:
+  start: day
+update_interval: 1min
+now:
+  show: true
+  color: '#ff0000'
+grid_options:
+  columns: 24
+  rows: 5
+yaxis:
+  - min: ~0
+    decimals: 2
+    apex_config:
+      tickAmount: 4
+      labels:
+        style:
+          fontSize: 10px
+          colors: '#898781'
+apex_config:
+  chart:
+    stacked: true
+    fontFamily: inherit
+    toolbar:
+      show: false
+    zoom:
+      enabled: false
+  plotOptions:
+    bar:
+      columnWidth: 82%
+  grid:
+    borderColor: rgba(136,135,128,0.25)
+    strokeDashArray: 0
+    xaxis:
+      lines:
+        show: false
+    yaxis:
+      lines:
+        show: true
+  xaxis:
+    tooltip:
+      enabled: false
+    axisBorder:
+      show: false
+    axisTicks:
+      show: false
+    labels:
+      format: HH:mm
+      style:
+        fontSize: 10px
+        colors: '#898781'
+  legend:
+    show: true
+    showForSingleSeries: true
+    position: bottom
+    fontSize: 11px
+    labels:
+      colors: '#898781'
+    customLegendItems:
+      - 'Cheap: on'
+      - 'Expensive: off'
+      - Ran in a cheap hour
+      - Ran in an expensive hour
+    markers:
+      size: 5
+      fillColors:
+        - '#01a180'
+        - '#c53b2c'
+        - '#3b8eea'
+        - '#ff9f1c'
+    formatter: '[[[ return (name) => name; ]]]'
+    onItemClick:
+      toggleDataSeries: false
+    onItemHover:
+      highlightDataSeries: false
+  annotations:
+    xaxis:
+      - x: '[[[ return new Date().setHours(36, 0, 0, 0); ]]]'
+        borderColor: transparent
+        strokeDashArray: 0
+        label:
+          text: |
+            [[[ return states['sensor.nordpool_kwh_nl_eur_4_10_0']?.attributes.tomorrow_valid
+              ? '' : 'Prices for tomorrow are known around 13:00'; ]]]
+          orientation: horizontal
+          position: top
+          offsetY: 70
+          borderWidth: 0
+          textAnchor: middle
+          style:
+            background: transparent
+            color: '#898781'
+            fontSize: 13px
+  tooltip:
+    shared: true
+    intersect: false
+    custom: |
+      [[[ return ({ dataPointIndex, w }) => {
+        const { x, y, fillColor, label, minutes } = w.config.series[0].data[dataPointIndex];
+        const hour = new Date(x).getHours();
+        return `
+          <div class="apexcharts-tooltip-title">${hour}:00-${hour + 1}:00</div>
+          <div style="display: flex; align-items: center; gap: 8px; padding: 4px 10px 8px">
+            <span style="width: 10px; height: 10px; border-radius: 50%; background: ${fillColor.slice(0, 7)}"></span>
+            <span>${label}</span>
+            <b>${y.toFixed(3)} €/kWh</b>
+          </div>
+          ${minutes ? `<div style="padding: 0 10px 8px 28px">Running time <b>${Math.round(minutes)} min</b></div>` : ''}`;
+      }; ]]]
+series:
+  - entity: sensor.nordpool_kwh_nl_eur_4_10_0
+    name: Price
+    type: column
+    color: '#01a180'
+    stroke_width: 0
+    opacity: 1
+    float_precision: 3
+    show:
+      legend_value: false
+    data_generator: |
+      const HOUR = 3600000;
+      const day = (time) => new Date(time).toDateString();
+
+      // Cheap hours, planned by the integration
+      const summer = hass.states['sensor.ecoforest_ecogeo_season']?.state === 'summer';
+      const planSwitch = summer
+        ? 'switch.ecoforest_ecogeo_cooling_by_price'
+        : 'switch.ecoforest_ecogeo_heating_by_price';
+      const plan = [];
+      for (const { start, end } of hass.states[planSwitch]?.attributes.blocks ?? []) {
+        for (let hour = Date.parse(start); hour < Date.parse(end); hour += HOUR) plan.push(hour);
+      }
+
+      // When the heat pump was running today
+      const activity = 'sensor.ecoforest_ecogeo_activity';
+      const history = await hass.callWS({
+        type: 'history/history_during_period',
+        start_time: new Date(new Date().setHours(0, 0, 0, 0)).toISOString(),
+        entity_ids: [activity],
+        minimal_response: true,
+        no_attributes: true,
+      });
+      const runs = (history[activity] ?? [])
+        .map(({ s, lu }, i, all) => ({ state: s, start: lu * 1000, end: all[i + 1]?.lu * 1000 || Date.now() }))
+        .filter(({ state }) => ['heating', 'cooling'].includes(state));
+      const minutesRan = (hour) => runs.reduce((total, { start, end }) => (
+        total + Math.max(0, Math.min(end, hour + HOUR) - Math.max(start, hour)) / 60000
+      ), 0);
+
+      // Average price per hour
+      const prices = {};
+      const { raw_today, raw_tomorrow } = entity.attributes;
+      for (const { start, value } of [...(raw_today ?? []), ...(raw_tomorrow ?? [])]) {
+        if (!Number.isFinite(value)) continue;
+        const hour = Math.floor(new Date(start) / HOUR) * HOUR;
+        (prices[hour] ??= []).push(value);
+      }
+
+      return Object.entries(prices).map(([key, values]) => {
+        const hour = Number(key);
+        const minutes = minutesRan(hour);
+        const ran = minutes >= 5;
+        const cheap = plan.includes(hour);
+        let [label, color] = cheap ? ['Cheap: on', '#01a180'] : ['Expensive: off', '#c53b2c'];
+        if (ran) [label, color] = cheap ? ['Ran in a cheap hour', '#3b8eea'] : ['Ran in an expensive hour', '#ff9f1c'];
+        if (!plan.some((planned) => day(planned) === day(hour))) [label, color] = ['No plan', '#a2a2a3'];
+        const faded = !ran && Date.now() >= hour + HOUR;
+        return {
+          x: hour + HOUR / 2,
+          y: values.reduce((sum, value) => sum + value, 0) / values.length,
+          fillColor: faded ? `${color}40` : color,
+          label,
+          minutes,
+        };
+      });
