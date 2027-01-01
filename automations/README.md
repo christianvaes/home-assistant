@@ -185,7 +185,7 @@ never touches the 45. Surplus is export plus what the heat pump draws, minus wha
 | variable | value | source |
 |---|---|---|
 | `prijssensor` | `sensor.nordpool_kwh_nl_eur_4_10_0` | what you pay per kWh: the market price plus VAT, energy tax and your supplier's surcharge |
-| `terugleverprijssensor` | `sensor.nordpool_kwh_nl_eur_5_10_0` | what you get per kWh for export, negative when exporting costs money. Mine is a second Nordpool sensor that adds VAT, my supplier's fixed fee and its solar bonus to the market price. With net metering, point it at the purchase price sensor |
+| `terugleverprijssensor` | `sensor.nordpool_kwh_nl_eur_5_10_0` | what you get per kWh for export, negative when exporting costs money. Mine is a second Nordpool sensor that adds my supplier's fixed fee and its solar bonus to the market price, without VAT. With net metering, point it at the purchase price sensor |
 | `start_vanaf` | 2400 W | surplus needed to raise the setpoint, based on the measured 2177 W draw during water heating |
 | `start_vanaf_bij_negatieve_terugleverprijs` | 1000 W | surplus needed when the export price is negative. The rest of the 2177 W comes from the battery or the grid; raise it if you do not want that |
 | `terug_onder` | 2200 W | below this surplus it goes back to 58, unless the export price is negative. Lower than `start_vanaf`, so it does not switch back and forth |
