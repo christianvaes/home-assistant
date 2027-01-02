@@ -26,7 +26,9 @@ What I run. Other models from the same brands work, with different entity IDs.
 - **Ecoforest** heat pump with its domestic hot water tank, controlled through
   an Eplucon Th-touch
 - **Siemens** dishwasher on Home Connect
-- **HomeWizard P1** meter, for grid import and export
+- **HomeWizard P1** meter, for grid import and export. Its sensor name contains
+  the serial number of your meter, so replace `sensor.p1_meter_actueel_vermogen`
+  with your own sensor in the automations that use it
 - **Shelly Wave 2PM** on the rainwater tank: the float switches the tap water
   valve on its own, the automation only watches it. It also needs the tank level
   in percent. Set the 35 percent limit, which appears twice, to the level where
