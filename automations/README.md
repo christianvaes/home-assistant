@@ -14,6 +14,7 @@ sensors and topping up the rainwater tank. Each one is a separate YAML file.
 | [`warmtepomp_koeling_uit_bij_hoge_stroomprijs.yaml`](warmtepomp_koeling_uit_bij_hoge_stroomprijs.yaml) | Turns the Ecoforest heat pump off above EUR 0.50 per kWh when warm weather is forecast |
 | [`notificatie_batterij_sensoren_leeg.yaml`](notificatie_batterij_sensoren_leeg.yaml) | Sends a notification when a sensor battery drops below 20 percent, and a reminder every morning at 09:00 until it is replaced |
 | [`batterij_probleem_notificatie.yaml`](batterij_probleem_notificatie.yaml) | Monitors the Zendure battery and sends a notification when it stops charging or discharging when it should, or goes offline |
+| [`notificatie_stroomprijzen_ontbreken.yaml`](notificatie_stroomprijzen_ontbreken.yaml) | Refreshes the Nordpool price sensor when prices are missing for 15 minutes, then reloads Nordpool, and sends a notification when that does not bring them back. Without prices the battery runs without a plan |
 | [`waterput_bijvullen_bewaking.yaml`](waterput_bijvullen_bewaking.yaml) | Monitors topping up the rainwater tank with tap water. Closes the valve when the tank overfills, and sends a notification when topping up runs for 4 hours, no water flows, the valve leaks or the line is blocked |
 | [`dynamic_tariffs.yaml`](https://github.com/christianvaes/homeassistant-apsystems_modbus/blob/main/blueprints/automation/apsystems_modbus/dynamic_tariffs.yaml) | Blueprint in my APsystems repo. Turns the solar panels down when exporting costs money, and off when the price is negative |
 
@@ -151,6 +152,7 @@ Not every automation needs everything.
 | [`boiler_verhogen_zonoverschot.yaml`](boiler_verhogen_zonoverschot.yaml) | Energie management in the Eplucon portal, Ecoforest Modbus or Tech Controllers, Nordpool (a purchase and an export price sensor), the P1 meter, a power meter on the heat pump circuit and a notify service. The zenSDK package is optional |
 | [`warmtepomp_koeling_uit_bij_hoge_stroomprijs.yaml`](warmtepomp_koeling_uit_bij_hoge_stroomprijs.yaml) | Ecoforest Modbus or Tech Controllers, Nordpool, and a sensor with today's forecast high, from any weather integration |
 | [`batterij_probleem_notificatie.yaml`](batterij_probleem_notificatie.yaml) | zenSDK package, the P1 meter and a notify service. Optional: the Zendure integration, for throttling |
+| [`notificatie_stroomprijzen_ontbreken.yaml`](notificatie_stroomprijzen_ontbreken.yaml) | zenSDK package, Nordpool, and your own notify service in the action instead of `notify.mobile_app_jouw_telefoon` |
 | [`notificatie_batterij_sensoren_leeg.yaml`](notificatie_batterij_sensoren_leeg.yaml) | a label Batterij melding on the battery percentage sensors to watch, and a notify entity (mine is `notify.gezin`). The `notities` at the top are optional text after a device name; leave them empty with `notities: {}` |
 
 | integration | provides |

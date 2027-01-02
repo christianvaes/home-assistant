@@ -1,0 +1,55 @@
+alias: Notificatie stroomprijzen ontbreken
+description: |-
+  Versie 20270102 · https://github.com/christianvaes/home-assistant
+
+  Ontbreken de stroomprijzen een kwartier, dan ververst hij de Nordpool-sensor. Helpt dat niet, dan herlaadt hij Nordpool. Helpt ook dat niet, dan volgt een melding.
+triggers:
+  - alias: Prijssensor een kwartier onbekend of onbereikbaar
+    trigger: state
+    entity_id: sensor.dynamisch_nordpool
+    to:
+      - unknown
+      - unavailable
+    for:
+      minutes: 15
+    note: Bij een herstart is hij een paar seconden onbekend, dat geeft niets. Een kwartier, omdat de accu elk kwartier een nieuwe stand kiest.
+actions:
+  - alias: Ververs de Nordpool-sensor
+    action: homeassistant.update_entity
+    target:
+      entity_id: '{{ states(''input_text.dynamisch_nordpool_sensor'') }}'
+    continue_on_error: true
+    note: De Nordpool-sensor waar de prijzen uit komen, dezelfde die het package gebruikt.
+  - alias: Geef de prijzen vijf minuten om terug te komen
+    delay:
+      minutes: 5
+  - alias: Nog steeds geen prijzen, herlaad dan Nordpool
+    if:
+      - condition: state
+        entity_id: sensor.dynamisch_nordpool
+        state:
+          - unknown
+          - unavailable
+    then:
+      - alias: Herlaad de Nordpool-integratie
+        action: homeassistant.reload_config_entry
+        target:
+          entity_id: '{{ states(''input_text.dynamisch_nordpool_sensor'') }}'
+        continue_on_error: true
+      - alias: Geef de prijzen tien minuten om terug te komen
+        delay:
+          minutes: 10
+  - alias: Alleen melden als ze nog steeds ontbreken
+    condition: state
+    entity_id: sensor.dynamisch_nordpool
+    state:
+      - unknown
+      - unavailable
+  - alias: Meld sinds wanneer de prijzen ontbreken
+    action: notify.mobile_app_jouw_telefoon
+    data:
+      title: Stroomprijzen ontbreken
+      message: >-
+        Geen stroomprijzen sinds {{ as_local(trigger.to_state.last_changed).strftime('%H:%M') }}, verversen en herladen hielpen niet.
+        De accu draait zonder plan.
+mode: single
